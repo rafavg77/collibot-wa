@@ -137,3 +137,10 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# WhatsApp LocalAuth session store
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Local storage/session files
+storage/

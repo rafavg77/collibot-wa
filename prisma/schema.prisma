@@ -1,0 +1,62 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum NotificationType {
+  utility
+  alert
+}
+
+model User {
+  id                  String              @id @default(uuid())
+  name                String
+  isAdmin             Boolean             @default(false)
+  phoneNumber         String              @unique
+  reminders           Reminder[]
+  notifications       Notification[]
+  qrCodes             QRCode[]
+  conversationStatus  ConversationStatus?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+}
+
+model ConversationStatus {
+  id          String   @id @default(uuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String   @unique
+  status      String
+  lastUpdated DateTime @updatedAt
+}
+
+model Reminder {
+  id        String   @id @default(uuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  message   String
+  date      DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  user      User             @relation(fields: [userId], references: [id])
+  userId    String
+  message   String
+  type      NotificationType
+  date      DateTime
+  createdAt DateTime         @default(now())
+}
+
+model QRCode {
+  id        String   @id @default(uuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  code      String
+  createdAt DateTime @default(now())
+}
