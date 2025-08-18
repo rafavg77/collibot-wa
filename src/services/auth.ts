@@ -1,4 +1,3 @@
-import User from '../db/models/user';
 import sessionStore from '../storage/sessionStore';
 
 export const authenticateUser = async (username: string, password: string): Promise<boolean> => {

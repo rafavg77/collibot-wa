@@ -5,7 +5,6 @@ import { getPhotoPeatonal, getPhotoVisitas } from './commands/videoportero';
 import { setReminder, getReminders, deleteReminder } from './commands/reminders';
 import { notifyUtilityBills, notifyWasherCycleCompletion } from './commands/notifications';
 import { adminCommands } from './commands/admin';
-import sessionStore from './storage/sessionStore';
 import config from './config';
 import qrcode from 'qrcode-terminal';
 import logger, { audit } from './services/logger';
