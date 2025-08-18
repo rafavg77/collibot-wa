@@ -32,6 +32,7 @@ const config = {
         },
         videoportero: {
             enabled: process.env.VIDEOPORTERO_ENABLED === 'true',
+            visitsRtspUrl: requireEnv('VIDEO_VISITS_RTSP_URL'),
         },
         reminders: {
             enabled: process.env.REMINDERS_ENABLED === 'true',

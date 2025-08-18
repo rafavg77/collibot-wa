@@ -74,6 +74,14 @@ const sendMessage = (chatId: string, message: string) => {
     return client.sendMessage(chatId, message);
 };
 
+const sendMediaFromFile = async (chatId: string, filePath: string, caption?: string) => {
+    // Lazy import to avoid top-level import if not needed
+    const { MessageMedia } = await import('whatsapp-web.js');
+    const media = MessageMedia.fromFilePath(filePath);
+    audit('send_media', { chatId, filePath, hasCaption: Boolean(caption) });
+    return client.sendMessage(chatId, media, { caption });
+};
+
 export const handleIncomingMessage = async (message: Message) => {
     const { body, from } = message;
     const text = body.trim();
@@ -111,7 +119,9 @@ export const handleIncomingMessage = async (message: Message) => {
             '⏰ Recordatorios',
             '📊 Estadísticas del sistema'
         ];
-        if (config.admin.adminUsers.includes(from.replace('@c.us', ''))) options.push('🛡️ Ver blacklist');
+        if (config.admin.adminUsers.includes(from.replace('@c.us', ''))) {
+            options.push('🛠️ Admin');
+        }
         const menuText = createMenu(from, options);
         await sendMessage(from, menuText);
         return;
@@ -139,10 +149,8 @@ export const handleIncomingMessage = async (message: Message) => {
             }
             if (option === 7) {
                 if (!isAdminUser) return void (await sendMessage(from, 'No autorizado.'));
-                const entries = listBlocked();
-                if (!entries.length) return void (await sendMessage(from, '✅ Blacklist vacía.'));
-                const lines = entries.map(e => `• ${e.phone} (libera en ${formatRemaining(e.until - Date.now())})`).join('\n');
-                await sendMessage(from, `🛡️ Blacklist activa:\n${lines}`);
+                await sendMessage(from, '🛠️ Admin:\n1. Usuarios');
+                await sendMessage(from, 'Responde con /admin users para gestionar.');
                 return;
             }
         }
@@ -183,7 +191,11 @@ export const handleIncomingMessage = async (message: Message) => {
                 }
                 case 4: {
                     const photo = await getPhotoVisitas(from);
-                    await sendMessage(from, `Foto visitas: ${photo}`);
+                    if (typeof photo === 'string' && photo.endsWith('.jpg')) {
+                        await sendMediaFromFile(from, photo, '📸 Visitas');
+                    } else {
+                        await sendMessage(from, `Foto visitas: ${photo}`);
+                    }
                     return;
                 }
                 case 5: {
@@ -255,7 +267,11 @@ export const handleIncomingMessage = async (message: Message) => {
         await sendMessage(from, `Foto peatonal: ${photo}`);
     } else if (text.startsWith('/videoportero visitas')) {
         const photo = await getPhotoVisitas(from);
-        await sendMessage(from, `Foto visitas: ${photo}`);
+        if (typeof photo === 'string' && photo.endsWith('.jpg')) {
+            await sendMediaFromFile(from, photo, '📸 Visitas');
+        } else {
+            await sendMessage(from, `Foto visitas: ${photo}`);
+        }
     } else if (text.startsWith('/reminder set')) {
         // formato: /reminder set <ISO_DATE> <mensaje>
         const parts = text.split(' ');
@@ -287,7 +303,95 @@ export const handleIncomingMessage = async (message: Message) => {
             const status = await adminCommands.getStatus();
             await sendMessage(from, JSON.stringify(status));
         } else {
-            await sendMessage(from, 'Comando admin no reconocido');
+            // Comandos de administración: gestión de usuarios
+            if (text.startsWith('/admin users')) {
+                const phone = from.replace('@c.us', '');
+                const isAdminUser = config.admin.adminUsers.includes(phone);
+                if (!isAdminUser) {
+                    await sendMessage(from, 'No autorizado.');
+                    return;
+                }
+                const help = [
+                    '👤 Gestión de usuarios:',
+                    '- Listar: /admin users list',
+                    '- Agregar: /admin users add <nombre> <telefono> [isAdmin:true|false]',
+                    '- Modificar: /admin users update <id|telefono> name=<nuevoNombre> phone=<nuevoTelefono> admin=<true|false>',
+                    '- Eliminar: /admin users delete <id|telefono>'
+                ].join('\n');
+                if (text.trim() === '/admin users') {
+                    await sendMessage(from, help);
+                    return;
+                }
+                const parts = text.split(/\s+/);
+                const sub = parts[2];
+                try {
+                    if (sub === 'list') {
+                        const users = await adminCommands.users.list();
+                        if (!users.length) return void (await sendMessage(from, 'No hay usuarios.'));
+                        const lines = users.map(u => `• ${u.name} (${u.phoneNumber})${u.isAdmin ? ' [admin]' : ''} – ${u.id}`);
+                        await sendMessage(from, `👥 Usuarios:\n${lines.join('\n')}`);
+                        return;
+                    }
+                    if (sub === 'add') {
+                        const name = parts[3];
+                        const phone = parts[4];
+                        const isAdmin = String(parts[5] || '').toLowerCase().includes('true');
+                        if (!name || !phone) return void (await sendMessage(from, 'Uso: /admin users add <nombre> <telefono> [isAdmin:true|false]'));
+                        const user = await adminCommands.users.add(name, phone, isAdmin);
+                        await sendMessage(from, `✅ Usuario creado: ${user.name} (${user.phoneNumber})${user.isAdmin ? ' [admin]' : ''}`);
+                        return;
+                    }
+                    if (sub === 'update') {
+                        const idOrPhone = parts[3];
+                        if (!idOrPhone) return void (await sendMessage(from, 'Uso: /admin users update <id|telefono> name=<nuevo> phone=<nuevo> admin=<true|false>'));
+                        const kvs = parts.slice(4);
+                        const data: any = {};
+                        for (const kv of kvs) {
+                            const [k, v] = kv.split('=');
+                            if (k === 'name') data.name = v;
+                            if (k === 'phone') data.phoneNumber = v;
+                            if (k === 'admin') data.isAdmin = v === 'true';
+                        }
+                        const user = await adminCommands.users.update(idOrPhone, data);
+                        await sendMessage(from, `✅ Usuario actualizado: ${user.name} (${user.phoneNumber})${user.isAdmin ? ' [admin]' : ''}`);
+                        return;
+                    }
+                    if (sub === 'delete') {
+                        const idOrPhone = parts[3];
+                        if (!idOrPhone) return void (await sendMessage(from, 'Uso: /admin users delete <id|telefono>'));
+                        await adminCommands.users.remove(idOrPhone);
+                        await sendMessage(from, '🗑️ Usuario eliminado.');
+                        return;
+                    }
+                    await sendMessage(from, help);
+                    return;
+                } catch (e: any) {
+                    await sendMessage(from, `❌ Error: ${e.message || String(e)}`);
+                    return;
+                }
+            }
+
+            // Comando '/admin' base: mostrar ayuda
+            if (text.trim() === '/admin') {
+                const phone = from.replace('@c.us', '');
+                const isAdminUser = config.admin.adminUsers.includes(phone);
+                if (!isAdminUser) {
+                    await sendMessage(from, 'No autorizado.');
+                    return;
+                }
+                const help = [
+                    '🛠️ Menú Admin:',
+                    '1. Usuarios',
+                    '',
+                    'Usa:',
+                    '- /admin users list',
+                    '- /admin users add <nombre> <telefono> [isAdmin:true|false]',
+                    '- /admin users update <id|telefono> name=<nuevo> phone=<nuevo> admin=<true|false>',
+                    '- /admin users delete <id|telefono>'
+                ].join('\n');
+                await sendMessage(from, help);
+                return;
+            }
         }
     } else {
         await sendMessage(from, 'Comando no reconocido. Usa /menu para ver las opciones disponibles.');

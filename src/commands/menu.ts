@@ -1,9 +1,6 @@
 export const createMenu = (chatId: string, options: string[]): string => {
-    const pretty = [
-        '✨ Menú principal',
-        'Responde con el número de la opción:',
-        '',
-        ...options.map((option, index) => `${index + 1}. ${option}`)
-    ].join('\n');
-    return pretty;
+    const header = '📋 Menú principal';
+    const numbered = options.map((opt, i) => `${i + 1}. ${opt}`).join('\n');
+    const footer = '\nResponde con el número de la opción.';
+    return `${header}\n\n${numbered}${footer}`;
 };
