@@ -5,13 +5,10 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-# Adjust these if your user/path differ
-User=collibot
-WorkingDirectory=/opt/collibot-wa
-Environment=PATH=/usr/local/bin:/usr/bin:/bin
-# Note: .env is loaded by the app via dotenv from WorkingDirectory
-# Do NOT force NODE_ENV=production unless you build; start uses ts-node (devDependency)
-ExecStart=/bin/bash /opt/collibot-wa/scripts/start.sh
+User=tota77
+WorkingDirectory=/home/tota77/Developer/collibot-wa
+Environment=PATH=/home/tota77/.nvm/versions/node/v24.5.0/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/tota77/.nvm/versions/node/v24.5.0/bin/node /home/tota77/Developer/collibot-wa/node_modules/ts-node/dist/bin.js /home/tota77/Developer/collibot-wa/src/index.ts
 Restart=always
 RestartSec=10
 TimeoutStartSec=0
